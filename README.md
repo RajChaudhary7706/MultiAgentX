@@ -78,6 +78,11 @@ MultiAgentX is a secure, distributed multi-agent system built on a microservices
 * **Polished Slide Design**: Uses a consistent navy-and-blue theme, a branded cover and closing slide, and numbered two-column content cards with readable typography.
 * **Secure Downloads**: Uploads generated presentations to Amazon S3 and returns a time-limited signed download link.
 
+### 💳 Billing & Credits (Razorpay)
+* **Subscription Plans**: Supports `Free` (100 credits), `Starter` (₹199 / 500 credits), and `Pro` (₹499 / 1000 credits) plans with 30-day validity.
+* **Razorpay Checkout**: Creates Razorpay orders via the Billing microservice, opens the checkout modal on the frontend, verifies HMAC-SHA256 payment signatures on the backend, and updates the user's plan and credits via the Auth Service.
+* **Billing Drawer UI**: Displays the user's current plan, remaining credits progress bar, and upgrade options.
+
 ### 🐳 Containerization
 * **Dockerized Infrastructure**: Includes a Docker Compose manifest to quickly bootstrap a localized Redis instance with port mappings.
 
@@ -89,12 +94,16 @@ MultiAgentX is a secure, distributed multi-agent system built on a microservices
 * **Core Framework**: React 19 (Vite)
 * **Styling**: Tailwind CSS v4 (ultra-fast utility-first compilation)
 * **HTTP Client**: Axios (configured with CORS credentials support)
+* **State Management**: Redux Toolkit (`@reduxjs/toolkit`, `react-redux`)
+* **Payments**: Razorpay Checkout SDK
 * **Authentication**: Firebase Client SDK
 
 ### ⚙️ Backend
 * **Runtime Environment**: Node.js
 * **Framework**: Express.js (v5.x)
 * **Gateway Proxy**: Express HTTP Proxy
+* **Payments**: Razorpay Node SDK (`razorpay`)
+* **HTTP Client (inter-service)**: Axios
 * **Caching Client**: ioredis
 * **Presentation Generation**: PptxGenJS creates PowerPoint files; the AWS SDK uploads them to S3 for signed downloads.
 
@@ -121,10 +130,14 @@ graph TD
     Gateway -->|Forwarded Auth Traffic| AuthService[Auth Service :8001]
     Gateway -->|Forwarded Chat Traffic| ChatService[Chat Service :8002]
     Gateway -->|Forwarded Agent Traffic| AgentService[Agent Service :8003]
+    Gateway -->|Forwarded Billing Traffic| BillingService[Billing Service :8004]
     AuthService -->|1. Verifies token signature| Firebase[Firebase Admin Auth]
     AuthService -->|2. Queries / Writes profiles| MongoDB[(MongoDB Atlas)]
     AuthService -->|3. Saves Session State| Redis[(Redis Cache :6379)]
     ChatService -->|Reads / Writes Messages| MongoDB
+    BillingService -->|Creates Orders / Verifies| Razorpay[Razorpay API]
+    BillingService -->|Stores Payments| MongoDB
+    BillingService -->|Updates Plan & Credits| AuthService
     AgentService -->|Orchestrates| Router[LangGraph Router]
     Router -->|Routes to| ChatAgent(Chat Agent)
     Router -->|Routes to| CodingAgent(Coding Agent)
@@ -140,6 +153,7 @@ graph TD
 3. **Auth Service (`:8001`)**: Validates Firebase credentials, persists user profiles inside MongoDB, handles session generation/revocation, and communicates with Redis.
 4. **Chat Service (`:8002`)**: Manages conversations and message histories using Mongoose models, tracking context for the user interactions.
 5. **Agent Service (`:8003`)**: Implements LangChain and LangGraph to route queries to specialized agents (`chat`, `coding`, `vision`, `pdf`, `ppt`, and `search`) based on user intent.
+6. **Billing Service (`:8004`)**: Handles plan definitions, Razorpay order creation, HMAC-SHA256 payment verification, payment records in MongoDB, and plan/credit updates via the Auth Service.
 
 ---
 
@@ -180,6 +194,20 @@ MultiAgentX
 │   │   │   ├── index.js        # Main microservice port listener
 │   │   │   ├── package.json    # Auth microservice dependency manifest
 │   │   │   └── .env            # Auth Service database keys
+│   │   ├── billing             # Billing & Payments Service (:8004)
+│   │   │   ├── config
+│   │   │   │   ├── db.js       # Mongoose MongoDB connection script
+│   │   │   │   ├── Plans.js    # Plan definitions (free, starter, pro)
+│   │   │   │   └── razorpay.js # Razorpay SDK instance configuration
+│   │   │   ├── controllers
+│   │   │   │   └── billing.controller.js # Order creation & payment verification
+│   │   │   ├── models
+│   │   │   │   └── payment.model.js      # Mongoose schema for payment records
+│   │   │   ├── routes
+│   │   │   │   └── billing.route.js      # Billing API routes
+│   │   │   ├── index.js        # Billing microservice port listener
+│   │   │   ├── package.json    # Billing microservice dependencies
+│   │   │   └── .env            # Billing Service configuration
 │   │   └── chat                # [Chat Service Docs](./backend/services/chat/README.md)
 │   │       ├── config
 │   │       │   └── db.js       # Mongoose MongoDB connection script
@@ -200,16 +228,18 @@ MultiAgentX
 │   ├── public                  # Static folder assets
 │   ├── src
 │   │   ├── assets              # Images, vector graphics, and logos
+│   │   ├── components          # UI components (Nav, SideBar, ChatArea, ChatInput, BillingDrawer, Artifact, etc.)
+│   │   ├── features            # API helper functions (createOrder, verifyPayment, sendMessage, etc.)
 │   │   ├── pages
-│   │   │   └── Home.jsx        # Landing landing dashboard screen
+│   │   │   └── Home.jsx        # Main dashboard screen
+│   │   ├── redux               # Redux Toolkit store and slices (user, conversation, message)
+│   │   ├── utils
+│   │   │   └── axios.js        # Instantiated Axios wrapper with withCredentials
 │   │   ├── App.jsx             # Main router and component manager
 │   │   ├── index.css           # Global stylesheet loading Tailwind directive
 │   │   └── main.jsx            # Mounts React components to the root DOM hook
-│   ├── utils
-│   │   ├── axios.js            # Instantiated Axios wrapper with withCredentials
-│   │   └── firebase.js         # Firebase client config initialization
 │   ├── .env                    # Frontend connection configs
-│   ├── index.html              # HTML DOM entry script
+│   ├── index.html              # HTML DOM entry script (includes Razorpay checkout SDK)
 │   ├── package.json            # Vite, React, and styles manifest
 │   └── vite.config.js          # Custom Vite compiler directives
 └── README.md
@@ -260,6 +290,10 @@ npm install
 # Install Agent Service modules
 cd ../agent
 npm install
+
+# Install Billing Service modules
+cd ../billing
+npm install
 ```
 
 #### 4. Setup Authentication Credentials
@@ -300,7 +334,13 @@ cd backend/services/agent
 npm run dev
 ```
 
-**Terminal 5: Start Frontend Client**
+**Terminal 5: Start Billing Service**
+```bash
+cd backend/services/billing
+npm run dev
+```
+
+**Terminal 6: Start Frontend Client**
 ```bash
 cd frontend
 npm run dev
@@ -323,6 +363,7 @@ PORT=8000
 AUTH_SERVICE_URL="http://localhost:8001"
 CHAT_SERVICE_URL="http://localhost:8002"
 AGENT_SERVICE_URL="http://localhost:8003"
+BILLING_SERVICE_URL="http://localhost:8004"
 FRONTEND_URL="http://localhost:5173"
 REDIS_URL="redis://localhost:6379"
 ```
@@ -330,6 +371,7 @@ REDIS_URL="redis://localhost:6379"
 * `AUTH_SERVICE_URL`: Port routing path for the Auth Service.
 * `CHAT_SERVICE_URL`: Port routing path for the Chat Service.
 * `AGENT_SERVICE_URL`: Port routing path for the Agent Service.
+* `BILLING_SERVICE_URL`: Port routing path for the Billing Service.
 * `FRONTEND_URL`: URL of the React client (used to bind CORS permissions).
 * `REDIS_URL`: URL to connect to the Redis instance.
 
@@ -386,15 +428,35 @@ AWS_BUCKET_NAME="your-s3-bucket-name"
 </details>
 
 <details>
+<summary>🔑 Click to view Billing Service Environment variables (.env)</summary>
+
+Create file at `backend/services/billing/.env`:
+```env
+PORT=8004
+MONGODB_URL="mongodb://localhost:27017"
+AUTH_SERVICE="http://localhost:8001"
+RAZORPAY_KEY_ID="your-razorpay-key-id"
+RAZORPAY_KEY_SECRET="your-razorpay-key-secret"
+```
+* `PORT`: Port where the Billing Service listens.
+* `MONGODB_URL`: MongoDB connection endpoint for storing payment records.
+* `AUTH_SERVICE`: Base URL of the Auth Service used to update user plans and credits after payment verification.
+* `RAZORPAY_KEY_ID` & `RAZORPAY_KEY_SECRET`: Razorpay API credentials for creating orders and verifying payment signatures.
+
+</details>
+
+<details>
 <summary>🔑 Click to view Frontend Client Environment variables (.env)</summary>
 
 Create file at `frontend/.env`:
 ```env
 VITE_FIREBASE_API_KEY="AIzaSyYourApiKeyHere"
 VITE_SERVER_URL="http://localhost:8000"
+VITE_RAZORPAY_KEY_ID="your-razorpay-key-id"
 ```
 * `VITE_FIREBASE_API_KEY`: Client token key needed to initialize Firebase auth widgets.
 * `VITE_SERVER_URL`: Base Axios configuration endpoint pointing to the API Gateway.
+* `VITE_RAZORPAY_KEY_ID`: Public Razorpay key ID used to launch the Checkout popup.
 
 </details>
 
@@ -410,9 +472,12 @@ All external HTTP traffic queries target the API Gateway (`:8000`).
 | **GET** | `/api/me` | Gateway | Retrieves current authenticated user context. | Yes |
 | **GET** | `/api/auth` | Auth Service | Verifies authentication microservice status. | No |
 | **POST** | `/api/auth/login` | Auth Service | Verifies Google ID Token, logs/registers user, and issues a session cookie. | Yes (Firebase token) |
-| **POST** | `/api/auth/logout` | Auth Service | Clears cookie session headers and removes user state from Redis store. | Yes (Cookie session ID) |
+| **GET** | `/api/auth/logout` | Auth Service | Clears cookie session headers and removes user state from Redis store. | Yes (Cookie session ID) |
+| **POST** | `/api/auth/update-plan` | Auth Service | Internal endpoint called by the Billing Service to update a user's plan and credits after payment. | Internal |
 | **GET/POST** | `/api/chat/*` | Chat Service | Specific endpoints: `/create-conversation`, `/get-conversation`, `/update-conversation`, `/save-message`, `/get-message/:id`. Proxied securely. | Yes |
 | **POST** | `/api/agent/chat` | Agent Service | Entrypoint for the LangGraph router and its specialized agents, including downloadable PDF and PowerPoint generation. | Yes |
+| **POST** | `/api/billing/create-order` | Billing Service | Creates a Razorpay order for the selected plan (`starter` or `pro`) and saves a pending payment record. | Yes |
+| **POST** | `/api/billing/verify-payment` | Billing Service | Verifies Razorpay HMAC-SHA256 signature, marks payment as `paid`, and updates the user's plan & credits. | Yes |
 
 ---
 
@@ -427,7 +492,28 @@ We use MongoDB and Mongoose structures to manage user identities.
   name: { type: String },                      // User display name
   email: { type: String },                     // User registration email
   avatar: { type: String },                    // Profile photo URL
+  plan: { type: String, default: "free" },     // Active subscription plan
+  credits: { type: Number, default: 100 },     // Remaining credits
+  tottalCredits: { type: Number, default: 100 }, // Total plan credits
+  planExpireAt: { type: Date },                // Plan expiration date
   createdAt: { type: Date },                   // Managed automatically by timestamps:true
+  updatedAt: { type: Date }
+}
+```
+
+### Schema: `Payment`
+```javascript
+{
+  userId: { type: String, required: true },              // Owner of the payment
+  orderId: { type: String, required: true },             // Razorpay order ID
+  paymentId: { type: String },                           // Razorpay payment ID (after checkout)
+  amount: { type: Number },                              // Plan amount (INR)
+  currency: { type: String, default: "INR" },            // Payment currency
+  credits: { type: Number },                             // Credits granted by the plan
+  plan: { type: String },                                // Plan ID (starter, pro)
+  status: { type: String, enum: ["created", "paid", "failed"], default: "created" },
+  createdAt: { type: Date },
+  updatedAt: { type: Date }
 }
 ```
 
@@ -611,3 +697,6 @@ Distributed under the **MIT License**. See `LICENSE` for more information.
 
 #### Q4: Axios requests fail with Network Error
 * **Solution**: Ensure all backend microservices are up and running, and the API Gateway is online on port 8000.
+
+#### Q5: Billing requests return `500` with `AggregateError [ECONNREFUSED]`
+* **Solution**: Start the Billing Service on port `8004` (`cd backend/services/billing && npm run dev`) and confirm `BILLING_SERVICE_URL="http://localhost:8004"` is set in `backend/gateway/.env`. Also verify your frontend calls `/api/billing/create-order` (matching `billing.route.js`).
