@@ -5,7 +5,7 @@ import Payment from "../models/payment.model.js"
 export const createOrder = async (req, res) => {
     try {
         const { plan } = req.body
-        const userId = req.headers["X-User-Id"]
+        const userId = req.headers["x-user-id"]
         const selectedPlan = PLANS[plan]
 
         if (!selectedPlan) {
@@ -15,7 +15,7 @@ export const createOrder = async (req, res) => {
         const order = await razorpayInstance.orders.create({
             amount: selectedPlan.amount * 100,
             currency: "INR",
-            receipt: `receipt-${Date.now}`
+            receipt: `receipt-${Date.now()}`
         })
 
         await Payment.create({
@@ -35,7 +35,7 @@ export const createOrder = async (req, res) => {
     }
 }
 
-export const verifyPayment = async () => {
+export const verifyPayment = async (req, res) => {
     try {
         const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body
 

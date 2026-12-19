@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Coins, LogOut, MessageSquare, PanelLeft, PanelRight, PenBoxIcon, Plus, User } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { getConverstion } from "../features/getConverstion";
+import BillingDrawer from "./BillingDrawer";
 import { createConverstion } from "../features/createConversation";
 import {
   addConversations,
@@ -60,14 +61,14 @@ function SideBar() {
                 key={conv?._id || conv?.id || `${conv?.title || "new-chat"}-${Math.random()}`}
                 onClick={() => dispatch(setSelectedConversations(conv))}
                 className={`flex items-center gap-2.5 cursor-pointer mb-0.5 px-3 py-2.5 rounded-[10px] border transition-colors duration-150 ${isActive
-                    ? "bg-indigo-500/10 border-indigo-500/[0.18]"
-                    : "bg-transparent border-transparent"
+                  ? "bg-indigo-500/10 border-indigo-500/[0.18]"
+                  : "bg-transparent border-transparent"
                   }`}
               >
                 <div
                   className={`flex items-center justify-center shrink-0 w-[20px] h-[20px] rounded-lg transition-colors duration-150 ${isActive
-                      ? "bg-indigo-500/15 text-indigo-400"
-                      : "bg-white/[0.05] text-slate-500"
+                    ? "bg-indigo-500/15 text-indigo-400"
+                    : "bg-white/[0.05] text-slate-500"
                     }`}
                 >
                   <MessageSquare size={13} />
@@ -154,14 +155,14 @@ function SideBar() {
                 key={conv?._id || conv?.id || `${conv?.title || "new-chat"}-${Math.random()}`}
                 onClick={() => dispatch(setSelectedConversations(conv))}
                 className={`flex items-center gap-2.5 cursor-pointer mb-0.5 px-3 py-2.5 rounded-[10px] border transition-colors duration-150 ${isActive
-                    ? "bg-indigo-500/10 border-indigo-500/[0.18]"
-                    : "bg-transparent border-transparent"
+                  ? "bg-indigo-500/10 border-indigo-500/[0.18]"
+                  : "bg-transparent border-transparent"
                   }`}
               >
                 <div
                   className={`flex items-center justify-center shrink-0 w-[28px] h-[28px] rounded-lg transition-colors duration-150 ${isActive
-                      ? "bg-indigo-500/15 text-indigo-400"
-                      : "bg-white/[0.05] text-slate-500"
+                    ? "bg-indigo-500/15 text-indigo-400"
+                    : "bg-white/[0.05] text-slate-500"
                     }`}
                 >
                   <MessageSquare size={13} />

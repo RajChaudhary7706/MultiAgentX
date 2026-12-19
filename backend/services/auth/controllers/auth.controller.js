@@ -21,11 +21,18 @@ export const login = async (req, res) => {
         }
         //for auto login within days 
         const sessionId = crypto.randomUUID()
+        await redis.set(`user-seesion-${user._id}`, JSON.stringify({
+            sessionId: sessionId
+        }))
         await redis.set(`session-${sessionId}`, JSON.stringify({
             userId: user._id,
             name: user.name,
             email: user.email,
-            avatar: user.avatar
+            avatar: user.avatar,
+            plan: user.plan,
+            credits: user.credits,
+            tottalCredits: user.tottalCredits,
+            planExpireAt: user.planExpireAt
         }), "EX", 7 * 24 * 60 * 60)
 
         res.cookie("session", sessionId, {
@@ -67,7 +74,7 @@ export const updateUserPayment = async (req, res) => {
         user.planExpireAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
         await user.save()
 
-        const sessionId = req.cookies?.session
+        const sessionId = await redis.get(`user-session-${user?._id}`)
         await redis.set(`session-${sessionId}`, JSON.stringify({
             userId: user._id,
             name: user.name,
