@@ -24,6 +24,7 @@ app.use('/api/chat', protect, proxyWithHeader(process.env.CHAT_SERVICE_URL));
 app.use('/api/agent', protect, proxy(process.env.AGENT_SERVICE_URL, {
     proxyReqPathResolver: (req) => req.path
 }));
+app.use("/api/billing", protect, proxyWithHeader(process.env.BILLING_SERVICE_URL))
 app.get('/api/me', protect, getCurrentUser)
 
 app.get('/', (req, res) => {
