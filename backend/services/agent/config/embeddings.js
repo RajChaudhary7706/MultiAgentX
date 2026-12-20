@@ -1,7 +1,8 @@
-import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { OpenAIEmbeddings } from "@langchain/openai";
 import "dotenv/config";
 
-export const embeddings = new GoogleGenerativeAIEmbeddings({
-    model: "gemini-embedding-001",
-    apiKey: process.env.GOOGLE_API_KEY,
+export const embeddings = new OpenAIEmbeddings({
+    model: "text-embedding-3-small",
+    dimensions: 1024,
+    apiKey: process.env.OPENAI_API_KEY,
 });

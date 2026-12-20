@@ -1,5 +1,5 @@
-import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Presentation, Send, Zap } from 'lucide-react'
-import React, { useState } from 'react'
+import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Presentation, Send, X, Zap } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
 import sendMessage from '../features/sendMessage'
 import { useDispatch, useSelector } from 'react-redux'
 import { addMessage, setArtifacts, setSelectedMessage } from '../redux/messageSlice'
@@ -14,6 +14,26 @@ function ChatInput() {
   const [selectedAgent, setSelectedAgent] = useState("Auto")
   const { selectedConversation } = useSelector((state) => state.conversation)
   const dispatch = useDispatch()
+  const [selectedFile, setSelectFile] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState(null)
+  const fileRef = useRef(null)
+
+  useEffect(() => {
+    if (!selectedFile || !selectedFile.type?.startsWith("image/")) {
+      setPreviewUrl(null)
+      return
+    }
+    const url = URL.createObjectURL(selectedFile)
+    setPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [selectedFile])
+
+  const removeSelectedFile = () => {
+    setSelectFile(null)
+    if (fileRef.current) {
+      fileRef.current.value = ""
+    }
+  }
   const handleSendMessage = async () => {
     let conversation = selectedConversation
 
@@ -25,7 +45,7 @@ function ChatInput() {
     }
 
     const prompt = value.trim()
-    if (!prompt || !conversation?._id) return
+    if ((!prompt && !selectedFile) || !conversation?._id) return
 
     if (conversation.title === "New Chat") {
       try {
@@ -41,16 +61,22 @@ function ChatInput() {
       }
     }
 
-    const payload = {
-      prompt,
-      conversationId: conversation?._id,
-      agent: selectedAgent.toLowerCase()
+    const formData = new FormData()
+    formData.append("prompt", prompt)
+    formData.append("conversationId", conversation?._id)
+    formData.append("agent", selectedAgent.toLowerCase())
+    if (selectedFile) {
+      formData.append("file", selectedFile)
     }
 
-    dispatch(addMessage({ role: "user", content: prompt }))
+    dispatch(addMessage({ role: "user", content: prompt || `Uploaded ${selectedFile?.name}` }))
     setValue("")
+    setSelectFile(null)
+    if (fileRef.current) {
+      fileRef.current.value = ""
+    }
 
-    const data = await sendMessage(payload)
+    const data = await sendMessage(formData)
     if (!data) return
 
     dispatch(setArtifacts(data.artifacts || []))
@@ -140,6 +166,44 @@ function ChatInput() {
           })}
         </div>
 
+        {selectedFile && (
+          <div className='mt-2 mb-1'>
+            <div className='inline-flex max-w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2'>
+              {selectedFile.type === "application/pdf" ? (
+                <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-500/10 border border-red-500/20'>
+                  <FileText size={18} className='text-red-400' />
+                </div>
+              ) : previewUrl ? (
+                <img
+                  src={previewUrl}
+                  alt={selectedFile.name}
+                  className='h-10 w-10 shrink-0 rounded-lg object-cover border border-white/10'
+                />
+              ) : (
+                <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]'>
+                  <ImageIcon size={18} className='text-slate-400' />
+                </div>
+              )}
+
+              <div className='min-w-0 max-w-[200px]'>
+                <p className='truncate text-xs font-medium text-slate-200'>{selectedFile.name}</p>
+                <p className='text-[11px] text-slate-500'>
+                  {selectedFile.type === "application/pdf" ? "PDF" : "Image"} · {(selectedFile.size / 1024).toFixed(1)} KB
+                </p>
+              </div>
+
+              <button
+                type='button'
+                onClick={removeSelectedFile}
+                aria-label='Remove file'
+                className='ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer'
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
         <textarea placeholder='Ask Anything...'
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -148,9 +212,17 @@ function ChatInput() {
           rows={3} />
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-1'>
+
+            <input type="file" accept='.pdf,image/*' hidden ref={fileRef} onChange={(e) => {
+              const file = e.target.files[0]
+              if (file) {
+                setSelectFile(file)
+              }
+            }} />
+
             <button className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600
              hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06]
-             transition-all duration-150 bg-transparent cursor-pointer'>
+             transition-all duration-150 bg-transparent cursor-pointer' onClick={() => fileRef.current.click()}>
               <Paperclip size={16} />
             </button>
             <button className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600
@@ -160,10 +232,10 @@ function ChatInput() {
             </button>
           </div>
           <button
-            disabled={!value}
+            disabled={!value.trim() && !selectedFile}
             onClick={handleSendMessage}
             className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer
-           transition-all duration-150 ${value.trim() ? "bg-linear-to-br from-indigo-500 to-violet-700 hover:capacity-90 text-white" : "bg-white/[0.05] text-slate-600 cursor-not-allowed"}`}>
+           transition-all duration-150 ${value.trim() || selectedFile ? "bg-linear-to-br from-indigo-500 to-violet-700 hover:capacity-90 text-white" : "bg-white/[0.05] text-slate-600 cursor-not-allowed"}`}>
             <Send size={15} />
           </button>
 

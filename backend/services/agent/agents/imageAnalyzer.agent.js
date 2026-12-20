@@ -3,8 +3,14 @@ import { getModel } from "../config/llmModels.js"
 import fs from "fs"
 export const imageAnalyzer = async (state) => {
     try {
+        if (!state?.file?.path) {
+            return {
+                ...state,
+                aiResponse: "Please upload an image first."
+            }
+        }
         const llm = await getModel("imageAnalyzer")
-        const imageBuffer = await fs.readFile(state.file.path)
+        const imageBuffer = fs.readFileSync(state.file.path)
         const base64image = imageBuffer.toString("base64")
         const messages = [
             new SystemMessage(
@@ -59,6 +65,8 @@ export const imageAnalyzer = async (state) => {
         }
     }
     finally {
-        fs.unlink(state.file.path)
+        if (state?.file?.path && fs.existsSync(state.file.path)) {
+            fs.unlinkSync(state.file.path)
+        }
     }
 }

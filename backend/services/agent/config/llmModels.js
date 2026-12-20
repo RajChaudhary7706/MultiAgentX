@@ -9,7 +9,7 @@ const openAI = new ChatOpenAI({
 
 const geminiAI = process.env.GOOGLE_API_KEY
     ? new ChatGoogleGenerativeAI({
-        model: "gemini-2.0-flash",
+        model: "gemini-3.8-flash",
         apiKey: process.env.GOOGLE_API_KEY,
     })
     : null;
@@ -29,7 +29,7 @@ export const getModel = (agent) => {
         case "pdf":
             return openAI;
         case "imageAnalyzer":
-            return geminiAI;
+            return openAI;
         default:
             return openAI;
     }
