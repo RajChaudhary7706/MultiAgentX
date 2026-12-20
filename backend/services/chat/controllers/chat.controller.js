@@ -21,7 +21,7 @@ export const getConversation = async (req, res) => {
         console.log("chat", userId)
         const conversation = await Conversation.find({
             userId: userId
-        }).sort({ updateAt: -1 })
+        }).sort({ updatedAt: -1 })
 
         return res.status(200).json(conversation)
     }

@@ -1,11 +1,14 @@
 import React from "react";
 import { AnimatePresence, motion } from "motion/react"
 import { Crown, Currency, X } from "lucide-react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import createOrder from "../features/createOrder";
 import { verifyPayment } from "../features/verifyPayment";
+import getCurrentUsers from "../features/getCurrentUser";
+import { setUserdata } from "../redux/userSlice";
 function BillingDrawer({ open, onClose }) {
     const { userData } = useSelector(state => state.user)
+    const dispatch = useDispatch()
     const handleUpgrade = async (plan) => {
         try {
             const data = await createOrder({ plan })
@@ -20,6 +23,12 @@ function BillingDrawer({ open, onClose }) {
                 handler: async (response) => {
                     try {
                         const data = await verifyPayment(response)
+                        if (data) {
+                            const updatedUser = await getCurrentUsers()
+                            if (updatedUser) {
+                                dispatch(setUserdata(updatedUser))
+                            }
+                        }
                     } catch (error) {
                         console.log(error)
                     }
@@ -42,7 +51,7 @@ function BillingDrawer({ open, onClose }) {
                 animate={{ opacity: .5 }}
                 exit={{ opacity: 0 }}
                 onClick={onClose}
-                className="fixed insert-0 bg-black z-40"
+                className="fixed inset-0 bg-black z-40"
             />
                 <motion.div
                     initial={{ x: "100%" }}
@@ -84,7 +93,7 @@ function BillingDrawer({ open, onClose }) {
                             <div className="mt-5">
                                 <div className="flex justify-between text-xs text-slate-400 mb-2">
                                     <span>Credits</span>
-                                    <span>{userData.credits || 0}/{userData.totalCredits || 100}</span>
+                                    <span>{userData?.credits ?? 0}/{userData?.tottalCredits ?? userData?.totalCredits ?? 100}</span>
                                 </div>
 
                                 <div className="h-2 rounded-full bg-white/10 overflow-hidden">
@@ -92,8 +101,8 @@ function BillingDrawer({ open, onClose }) {
                                         className="h-full bg-indigo-500 transition-all duration-500"
                                         style={{
                                             width: `${(
-                                                (userData?.credits || 0) /
-                                                (userData?.totalCredits || 1)
+                                                (userData?.credits ?? 0) /
+                                                (userData?.tottalCredits ?? userData?.totalCredits ?? 1)
                                             ) * 100}%`
                                         }}
                                     />

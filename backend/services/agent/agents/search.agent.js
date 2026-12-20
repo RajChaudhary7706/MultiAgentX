@@ -1,21 +1,23 @@
 import { searchTool } from "../config/tavily.js"
+import { deductCredits } from "../utils/deductCredits.js";
 
 export const searchAgent = async (state) => {
-    try{
+    try {
         const results = await searchTool.invoke({
-            query:state.prompt
+            query: state.prompt
 
         })
+        await deductCredits(state.userId, "search")
         return {
             ...state,
-            searchResults:results,
-            images:results.images
+            searchResults: results,
+            images: results.images
         }
-    }catch(error){
+    } catch (error) {
         return {
             ...state,
-            searchResults:[],
-            images:[]
+            searchResults: [],
+            images: []
         }
     }
 }

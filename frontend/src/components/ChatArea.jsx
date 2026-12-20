@@ -13,7 +13,11 @@ function ChatArea() {
   useEffect(()=>{
     const getMess = async()=>{
       if(selectedConversation){
-        if(selectedConversation.title=="New Chat") return
+        if(selectedConversation.title=="New Chat"){
+          dispatch(setMessages([]))
+          dispatch(setArtifacts([]))
+          return
+        }
         const data = await getMessage(selectedConversation?._id)
         dispatch(setMessages(data))
         const latestArtifactsMessage = [...data].reverse().find(msg => msg.artifacts && msg.artifacts.length > 0)

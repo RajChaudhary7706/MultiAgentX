@@ -16,13 +16,13 @@ export const getMemory=async (conversationId)=>{
 export const addMessage=async (conversationId,role,content)=>{
     const key=`messages-${conversationId}`
     const rawMessages=await redis.get(key)
-    const messages=rawMessages?JSON.parse(rawMessages):[]
+    const messages=rawMessages?JSON.parse(rawMessages):(await getMessages(conversationId) || [])
     messages.push({
         role,content
     })
     if(messages.length>20){
         messages.shift()
     }
-    await redis.set(key,JSON.stringify(messages))
+    await redis.set(key,JSON.stringify(messages),"EX",24*60*60)
 }
 

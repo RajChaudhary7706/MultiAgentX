@@ -19,7 +19,7 @@ function SideBar() {
   const { conversations = [], selectedConversation = null } = useSelector(
     (state) => state.conversation ?? { conversations: [], selectedConversation: null }
   );
-  const userData = useSelector(state => state.user)
+  const { userData } = useSelector(state => state.user)
   const [showbilling, setshowbilling] = useState(false)
 
   useEffect(() => {
@@ -31,11 +31,14 @@ function SideBar() {
       }
     };
     getConv();
-  }, [userData?._id, selectedConversation, dispatch]);
+  }, [userData?.userId, dispatch]);
 
   const handleCreateConversation = async () => {
     const data = await createConverstion();
-    dispatch(addConversations(data));
+    if (data?._id) {
+      dispatch(addConversations(data));
+      dispatch(setSelectedConversations(data));
+    }
   };
 
   if (collapsed) {
@@ -114,8 +117,8 @@ function SideBar() {
             MultiAgentX
           </span>
 
-          <span className="text-[10px] font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full tracking-wide">
-            free
+          <span className="text-[10px] font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full tracking-wide capitalize">
+            {userData?.plan || "free"}
           </span>
 
           <button
@@ -200,7 +203,7 @@ function SideBar() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[13.5px] font-semibold text-slate-100 truncate">{userData?.name || "User"}</p>
-                <p className="text-[11px] text-slate-600">{"Free Plan"}</p>
+                <p className="text-[11px] text-slate-600 capitalize">{userData?.plan || "Free"} Plan</p>
               </div>
               <div className='flex gap-1'>
 

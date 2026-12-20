@@ -5,21 +5,23 @@ import { useDispatch, useSelector } from 'react-redux'
 import { addMessage, setArtifacts, setSelectedMessage } from '../redux/messageSlice'
 import { createConverstion } from '../features/createConversation'
 import { addConversations, setConvTitle, setSelectedConversations } from '../redux/conversationSlice'
+import { setUserdata } from '../redux/userSlice'
+import getCurrentUsers from '../features/getCurrentUser'
 import api from '../utils/axios'
 
 function ChatInput() {
-  const [value,setValue]=useState("")
-  const [selectedAgent,setSelectedAgent]=useState("Auto")
-  const {selectedConversation} = useSelector((state) => state.conversation)
+  const [value, setValue] = useState("")
+  const [selectedAgent, setSelectedAgent] = useState("Auto")
+  const { selectedConversation } = useSelector((state) => state.conversation)
   const dispatch = useDispatch()
-  const handleSendMessage=async()=>{
-    let conversation=selectedConversation
+  const handleSendMessage = async () => {
+    let conversation = selectedConversation
 
-    if(!conversation){
-      const conv=await createConverstion()
+    if (!conversation) {
+      const conv = await createConverstion()
       dispatch(setSelectedConversations(conv))
       dispatch(addConversations(conv))
-      conversation=conv
+      conversation = conv
     }
 
     const prompt = value.trim()
@@ -39,10 +41,10 @@ function ChatInput() {
       }
     }
 
-    const payload={
+    const payload = {
       prompt,
       conversationId: conversation?._id,
-      agent:selectedAgent.toLowerCase()
+      agent: selectedAgent.toLowerCase()
     }
 
     dispatch(addMessage({ role: "user", content: prompt }))
@@ -55,9 +57,14 @@ function ChatInput() {
     if (data?.answer) {
       dispatch(addMessage({ role: "assistant", content: data.answer, images: data.images, artifacts: data.artifacts }))
     }
+
+    const updatedUser = await getCurrentUsers()
+    if (updatedUser) {
+      dispatch(setUserdata(updatedUser))
+    }
   }
 
-  const handleKeyDown=(event)=>{
+  const handleKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       handleSendMessage()
@@ -66,39 +73,39 @@ function ChatInput() {
 
   const agents = [
     {
-      id:"auto",
-      icon:Zap,
-      label:"Auto"
+      id: "auto",
+      icon: Zap,
+      label: "Auto"
     },
     {
-      id:"chat",
-      icon:MessageSquare,
-      label:"Chat"
+      id: "chat",
+      icon: MessageSquare,
+      label: "Chat"
     },
     {
-      id:"coding",
-      icon:Code2,
-      label:"Coding"
+      id: "coding",
+      icon: Code2,
+      label: "Coding"
     },
     {
-      id:"pdf",
-      icon:FileText,
-      label:"PDF"
+      id: "pdf",
+      icon: FileText,
+      label: "PDF"
     },
     {
-      id:"ppt",
-      icon:Presentation,
-      label:"PPT"
+      id: "ppt",
+      icon: Presentation,
+      label: "PPT"
     },
     {
-      id:"vision",
-      icon:ImageIcon,
-      label:"vision"
+      id: "vision",
+      icon: ImageIcon,
+      label: "vision"
     },
     {
-      id:"search",
-      icon:Globe,
-      label:"Search"
+      id: "search",
+      icon: Globe,
+      label: "Search"
     }
   ]
 
@@ -117,10 +124,9 @@ function ChatInput() {
                 type='button'
                 onClick={() => setSelectedAgent(agent.label)}
                 className={`flex-shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-full text-xs font-medium border transition-all
-                  ${
-                    isActive
-                      ? 'bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-transparent shadow-[0_1px_8px_rgba(99,102,241,.35)]'
-                      : 'bg-white/[0.03] text-slate-400 border-white/[0.06] hover:bg-white/[0.07]'
+                  ${isActive
+                    ? 'bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-transparent shadow-[0_1px_8px_rgba(99,102,241,.35)]'
+                    : 'bg-white/[0.03] text-slate-400 border-white/[0.06] hover:bg-white/[0.07]'
                   }
                 `}
               >
@@ -135,35 +141,35 @@ function ChatInput() {
         </div>
 
         <textarea placeholder='Ask Anything...'
-        onChange={(e)=>setValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        value={value}
-        className='w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [$::-webkit-scrollbar]:hidden disabled:opacity-50' 
-        rows={3}/>
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          value={value}
+          className='w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [$::-webkit-scrollbar]:hidden disabled:opacity-50'
+          rows={3} />
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-1'>
             <button className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600
              hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06]
              transition-all duration-150 bg-transparent cursor-pointer'>
-              <Paperclip size={16}/>
+              <Paperclip size={16} />
             </button>
             <button className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600
              hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06]
              transition-all duration-150 bg-transparent cursor-pointer'>
-              <Mic size={16}/>
+              <Mic size={16} />
             </button>
           </div>
-           <button
-           disabled={!value}
-           onClick={handleSendMessage}
-           className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer
-           transition-all duration-150 ${value.trim()?"bg-linear-to-br from-indigo-500 to-violet-700 hover:capacity-90 text-white":"bg-white/[0.05] text-slate-600 cursor-not-allowed"}`}>
-            <Send size={15}/>
-           </button>
+          <button
+            disabled={!value}
+            onClick={handleSendMessage}
+            className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer
+           transition-all duration-150 ${value.trim() ? "bg-linear-to-br from-indigo-500 to-violet-700 hover:capacity-90 text-white" : "bg-white/[0.05] text-slate-600 cursor-not-allowed"}`}>
+            <Send size={15} />
+          </button>
 
         </div>
       </div>
-      
+
     </div>
   )
 }

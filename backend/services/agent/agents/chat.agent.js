@@ -2,20 +2,20 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import { getModel } from "../config/llmModels.js";
 import { getMemory } from "../config/memory.js";
 import { searchAgent } from "./search.agent.js";
+import { deductCredits } from "../utils/deductCredits.js";
 
-export const chatAgent = async (params) => {
-    const state = params;
-    const llm=await getModel("chat");
-    const history=await getMemory(state.conversationId) || []
+export const chatAgent = async (state) => {
+    const llm = await getModel("chat");
+    const history = await getMemory(state.conversationId) || []
 
-    const searchContext = state.searchResults?`
+    const searchContext = state.searchResults ? `
     Web Search Results:
     ${JSON.stringify(state.searchResults)}
     Answer the user using only the above search results:
-    `:""
+    `: ""
 
 
-    const systemPrompt=`You are MultiAgentX, a highly intelligent and 
+    const systemPrompt = `You are MultiAgentX, a highly intelligent and 
     capable AI assistant. You are designed to assist users with a 
     wide range of tasks, including answering questions, providing 
     information, and engaging in conversation. Your goal is to
@@ -44,9 +44,9 @@ export const chatAgent = async (params) => {
     ]
 
     history.forEach(msg => {
-        if(msg.role?.toLowerCase()==="user"){
+        if (msg.role?.toLowerCase() === "user") {
             messages.push(new HumanMessage(msg.content))
-        }else{
+        } else {
             messages.push(new AIMessage(msg.content))
         }
     });
@@ -57,6 +57,7 @@ export const chatAgent = async (params) => {
     }
 
     const response = await llm.invoke(messages)
+    await deductCredits(state.userId, "chat")
     return {
         ...state,
         aiResponse: response.content

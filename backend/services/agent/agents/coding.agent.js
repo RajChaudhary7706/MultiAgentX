@@ -2,6 +2,7 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import { getModel } from "../config/llmModels.js";
 import { getMemory } from "../config/memory.js";
 import { searchTool } from "../config/tavily.js";
+import { deductCredits } from "../utils/deductCredits.js";
 
 const extensionByLanguage = {
     bash: "sh",
@@ -109,7 +110,7 @@ When creating a website, app, or UI where imagery improves the result, include r
             messages.push(new AIMessage(msg.content));
         }
     });
- 
+
     const lastMsg = history[history.length - 1];
     if (!lastMsg || lastMsg.role?.toLowerCase() !== "user" || lastMsg.content !== state.prompt) {
         messages.push(new HumanMessage(state.prompt));
@@ -117,10 +118,11 @@ When creating a website, app, or UI where imagery improves the result, include r
 
     const response = await llm.invoke(messages);
     const files = extractCodeFiles(response.content);
+    await deductCredits(state.userId, "coding")
     return {
         ...state,
         aiResponse: response.content,
         artifacts: files.length ? [{ id: Date.now(), type: "Code", files }] : [],
-    }; 
-    
+    };
+
 };
