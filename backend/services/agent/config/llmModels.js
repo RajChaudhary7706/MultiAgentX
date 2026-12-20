@@ -8,14 +8,14 @@ const openAI = new ChatOpenAI({
 });
 
 const geminiAI = process.env.GOOGLE_API_KEY
-  ? new ChatGoogleGenerativeAI({
-      model: "gemini-2.0-flash",
-      apiKey: process.env.GOOGLE_API_KEY,
+    ? new ChatGoogleGenerativeAI({
+        model: "gemini-2.0-flash",
+        apiKey: process.env.GOOGLE_API_KEY,
     })
-  : null;
+    : null;
 
-export const getModel = (agent)=>{
-    switch(agent){
+export const getModel = (agent) => {
+    switch (agent) {
         case "chat":
             return openAI;
         case "search":
@@ -28,6 +28,8 @@ export const getModel = (agent)=>{
             return openAI;
         case "pdf":
             return openAI;
+        case "imageAnalyzer":
+            return geminiAI;
         default:
             return openAI;
     }

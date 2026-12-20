@@ -6,13 +6,14 @@ import redis from "../../../shared/redis/redis.js"
 export const agent = async (req, res) => {
     try {
         const { prompt, conversationId, agent } = req.body
+        const file = req.file
         const userId = req.headers["x-user-id"]
 
         await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, { content: prompt, conversationId, role: "user" })
         await addMessage(conversationId, "User", prompt)
 
         const result = await graph.invoke({
-            prompt, conversationId, agent, userId
+            prompt, conversationId, agent, userId, file
         })
         const response = result.aiResponse
         await addMessage(conversationId, "assistant", response)

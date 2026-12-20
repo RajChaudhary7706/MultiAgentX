@@ -1,19 +1,33 @@
 import { getModel } from "../config/llmModels.js";
 
-export const router = async(state)=>{
-    if(state.agent && state.agent!=="auto"){
+export const router = async (state) => {
+    if (state.agent && state.agent !== "auto") {
         return {
             ...state,
-            agent:state.agent
+            agent: state.agent
         };
     }
     const userQuery = state.prompt || "";
     const codingIntent = /\b(?:debug(?:ging)?|code review|review (?:this|the|my) code|write (?:some )?code|programming|refactor(?:ing)?|fix (?:this |the )?(?:bug|error|issue)|stack trace|unit tests?)\b/i;
-    if(codingIntent.test(userQuery)){
+    if (codingIntent.test(userQuery)) {
         return {
             ...state,
-            agent:"coding"
+            agent: "coding"
         };
+    }
+
+    if (state.file.mimetype === "application/pdf") {
+        return {
+            ...state,
+            agent: "pdfRag"
+        }
+    }
+
+    if (state.file.mimetype.startsWith === "image/") {
+        return {
+            ...state,
+            agent: "imageAnalyzer"
+        }
     }
 
     const llmModel = await getModel("router");
