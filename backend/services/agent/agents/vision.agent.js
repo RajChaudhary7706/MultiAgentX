@@ -3,9 +3,13 @@ import { getModel } from "../config/llmModels.js";
 import { uploadToS3 } from "../utils/uploadToS3.js";
 import { getFromS3 } from "../utils/getFromS3.js";
 import { deductCredits } from "../utils/deductCredits.js";
+import { checkAgentLimit } from "../config/agentlimit.js";
 
 export const visionAgent = async (state = {}) => {
+
+
     try {
+        await checkAgentLimit(state.userId, "vision")
         const userPrompt = typeof state?.prompt === "string" ? state.prompt.trim() : "";
         const llm = await getModel("vision");
 
@@ -84,7 +88,7 @@ export const visionAgent = async (state = {}) => {
 
         return {
             ...state,
-            aiResponse: "Failed to generate image",
-        };
+            aiResponse: error?.data?.message || "Failed to generate image...",
+        }
     }
 };

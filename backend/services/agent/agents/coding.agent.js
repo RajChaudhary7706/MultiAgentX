@@ -3,6 +3,7 @@ import { getModel } from "../config/llmModels.js";
 import { getMemory } from "../config/memory.js";
 import { searchTool } from "../config/tavily.js";
 import { deductCredits } from "../utils/deductCredits.js";
+import { checkAgentLimit } from "../config/agentlimit.js";
 
 const extensionByLanguage = {
     bash: "sh",
@@ -38,31 +39,34 @@ const extractCodeFiles = (content) => {
 };
 
 export const codingAgent = async (params) => {
-    const state = params;
-    const llm = await getModel("coding");
-    const history = (await getMemory(state.conversationId)) || [];
-    let imageAssets = [];
+    try {
 
-    if (/\b(image|images|photo|photos|picture|pictures|visual|gallery|food|product|restaurant|menu|website|webpage|web app|landing page|frontend|ui|interface)\b/i.test(state.prompt)) {
-        try {
-            const imageSearch = await searchTool.invoke({
-                query: `${state.prompt.slice(0, 240)} relevant photographs`,
-                includeImages: true,
-            });
-            imageAssets = (Array.isArray(imageSearch?.images) ? imageSearch.images : [])
-                .map(image => typeof image === "string" ? { url: image } : image)
-                .filter(image => /^https?:\/\//i.test(image?.url ?? ""))
-                .slice(0, 6);
-        } catch (error) {
-            console.warn("Image search failed for coding request:", error.message);
+        await checkAgentLimit(state.userId, "coding")
+        const state = params;
+        const llm = await getModel("coding");
+        const history = (await getMemory(state.conversationId)) || [];
+        let imageAssets = [];
+
+        if (/\b(image|images|photo|photos|picture|pictures|visual|gallery|food|product|restaurant|menu|website|webpage|web app|landing page|frontend|ui|interface)\b/i.test(state.prompt)) {
+            try {
+                const imageSearch = await searchTool.invoke({
+                    query: `${state.prompt.slice(0, 240)} relevant photographs`,
+                    includeImages: true,
+                });
+                imageAssets = (Array.isArray(imageSearch?.images) ? imageSearch.images : [])
+                    .map(image => typeof image === "string" ? { url: image } : image)
+                    .filter(image => /^https?:\/\//i.test(image?.url ?? ""))
+                    .slice(0, 6);
+            } catch (error) {
+                console.warn("Image search failed for coding request:", error.message);
+            }
         }
-    }
 
-    const imageAssetsInstruction = imageAssets.length
-        ? `\n\nRelevant image assets found for this request:\n${imageAssets.map((image, index) => `${index + 1}. ${image.description ? `${image.description}: ` : ""}${image.url}`).join("\n")}\nUse these exact URLs as actual image sources in the generated UI. Include descriptive alt text and responsive object-fit styling. Do not substitute gray blocks or placeholder labels.`
-        : "";
+        const imageAssetsInstruction = imageAssets.length
+            ? `\n\nRelevant image assets found for this request:\n${imageAssets.map((image, index) => `${index + 1}. ${image.description ? `${image.description}: ` : ""}${image.url}`).join("\n")}\nUse these exact URLs as actual image sources in the generated UI. Include descriptive alt text and responsive object-fit styling. Do not substitute gray blocks or placeholder labels.`
+            : "";
 
-    const systemPrompt = `You are MultiAgentX Coding Specialist, an expert software engineer and technical assistant. Help across the full software development lifecycle: understand requirements, design solutions, write and explain code, debug errors, review code, test behavior, and improve maintainability.
+        const systemPrompt = `You are MultiAgentX Coding Specialist, an expert software engineer and technical assistant. Help across the full software development lifecycle: understand requirements, design solutions, write and explain code, debug errors, review code, test behavior, and improve maintainability.
 
 For implementation requests:
 - Provide complete, runnable code that fits the user's language, framework, and existing conventions.
@@ -99,30 +103,38 @@ When creating a website, app, or UI where imagery improves the result, include r
 `;
 
 
-    const messages = [
-        new SystemMessage(`${systemPrompt}${imageAssetsInstruction}`)
-    ];
+        const messages = [
+            new SystemMessage(`${systemPrompt}${imageAssetsInstruction}`)
+        ];
 
-    history.forEach(msg => {
-        if (msg.role?.toLowerCase() === "user") {
-            messages.push(new HumanMessage(msg.content));
-        } else {
-            messages.push(new AIMessage(msg.content));
+        history.forEach(msg => {
+            if (msg.role?.toLowerCase() === "user") {
+                messages.push(new HumanMessage(msg.content));
+            } else {
+                messages.push(new AIMessage(msg.content));
+            }
+        });
+
+        const lastMsg = history[history.length - 1];
+        if (!lastMsg || lastMsg.role?.toLowerCase() !== "user" || lastMsg.content !== state.prompt) {
+            messages.push(new HumanMessage(state.prompt));
         }
-    });
 
-    const lastMsg = history[history.length - 1];
-    if (!lastMsg || lastMsg.role?.toLowerCase() !== "user" || lastMsg.content !== state.prompt) {
-        messages.push(new HumanMessage(state.prompt));
+        const response = await llm.invoke(messages);
+        const files = extractCodeFiles(response.content);
+        await deductCredits(state.userId, "coding")
+        return {
+            ...state,
+            aiResponse: response.content,
+            artifacts: files.length ? [{ id: Date.now(), type: "Code", files }] : [],
+        };
+
+    } catch (error) {
+        console.log(error)
+        return {
+            ...state,
+            aiResponse: error?.data?.message || "Failed to generate coding..",
+            artifacts: []
+        }
     }
-
-    const response = await llm.invoke(messages);
-    const files = extractCodeFiles(response.content);
-    await deductCredits(state.userId, "coding")
-    return {
-        ...state,
-        aiResponse: response.content,
-        artifacts: files.length ? [{ id: Date.now(), type: "Code", files }] : [],
-    };
-
 };

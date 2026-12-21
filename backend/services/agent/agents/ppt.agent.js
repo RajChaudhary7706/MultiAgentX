@@ -3,9 +3,13 @@ import { generatePpt } from "../utils/generatePpt.js"
 import { getFromS3 } from "../utils/getFromS3.js"
 import { uploadToS3 } from "../utils/uploadToS3.js"
 import { deductCredits } from "../utils/deductCredits.js";
+import { checkAgentLimit } from "../config/agentlimit.js";
 
 export const pptAgent = async (state) => {
+
+
     try {
+        await checkAgentLimit(state.userId, "ppt")
         const llm = await getModel("ppt")
         const prompt = `You are a professional designer.
         Return ONLY valid JSON.
@@ -56,9 +60,10 @@ export const pptAgent = async (state) => {
             _LinK expires in 10 minutes._`
         }
     } catch (error) {
+        console.log(error)
         return {
             ...state,
-            aiResponse: "Failed to generate PPT.."
+            aiResponse: error?.data?.message || "Failed to generate PPT.."
         }
     }
 }

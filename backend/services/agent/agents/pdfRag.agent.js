@@ -4,9 +4,13 @@ import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { getModel } from "../config/llmModels.js";
 import { vectorStore } from "../config/vectorDb.js";
 import { deductCredits } from "../utils/deductCredits.js";
+import { checkAgentLimit } from "../config/agentlimit.js";
 
 export const pdfRag = async (state) => {
+
+
     try {
+        await checkAgentLimit(state.userId, "pdfRag")
         if (!state?.file?.path) {
             return {
                 ...state,
@@ -56,8 +60,8 @@ ${state.prompt}
         console.error("PDF RAG agent error:", error);
         return {
             ...state,
-            aiResponse: "Failed to analyze the PDF.",
-        };
+            aiResponse: error?.data?.message || "Failed to analyze pdf..",
+        }
     } finally {
         if (state?.file?.path && fs.existsSync(state.file.path)) {
             fs.unlinkSync(state.file.path);

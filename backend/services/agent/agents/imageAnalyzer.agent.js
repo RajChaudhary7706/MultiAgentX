@@ -1,8 +1,11 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages"
 import { getModel } from "../config/llmModels.js"
 import fs from "fs"
+import { checkAgentLimit } from "../config/agentlimit.js"
 export const imageAnalyzer = async (state) => {
+
     try {
+        await checkAgentLimit(state.userId, "imageAnalyzer")
         if (!state?.file?.path) {
             return {
                 ...state,
@@ -61,7 +64,7 @@ export const imageAnalyzer = async (state) => {
         console.log(error)
         return {
             ...state,
-            aiResponse: "Failed to analyze file"
+            aiResponse: error?.data?.message || "Failed to analyze image.."
         }
     }
     finally {
