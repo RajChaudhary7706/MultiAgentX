@@ -71,7 +71,17 @@ MultiAgentX is a secure, distributed multi-agent system built on a microservices
 * **Session Persistence**: Stores serialized JSON user session data under an ephemeral cache with a configurable Time-To-Live (TTL) expiration window (7 days).
 
 ### 🤖 Multi-Agent Orchestration
-* **LangGraph Integration**: Uses a `StateGraph` router to orchestrate specialized AI agents for different tasks (Chat, Coding, Vision, PDF, PPT, and Web Search).
+* **LangGraph Integration**: Uses a `StateGraph` router to orchestrate specialized AI agents for different tasks (Chat, Coding, Vision, Image Analyzer, PDF Generation, PDF RAG, PPT, and Web Search).
+
+### 📄 PDF RAG & Image Analysis
+* **PDF Question Answering (`pdfRag`)**: Extracts text from uploaded PDFs using `pdf-parse`, splits it with `RecursiveCharacterTextSplitter`, stores embeddings in **Pinecone** (`multiagentx`, `1024`-dim, OpenAI `text-embedding-3-small`) under per-conversation namespaces, and answers questions strictly from retrieved context.
+* **Image Analyzer (`imageAnalyzer`)**: Accepts uploaded images via `multer` (up to 20MB, streamed through the gateway with `parseReqBody: false`) and analyzes them with OpenAI `gpt-4o-mini` vision.
+* **Upload Preview UI**: `ChatInput` displays PDF icons or image thumbnails with file name, size, and a remove button before sending.
+
+### 🧑‍💻 Code Artifacts & Responsive UI
+* **Artifact Panel**: Displays generated code in **Monaco Editor** (`@monaco-editor/react`) with syntax highlighting, copy button, and a sandboxed live HTML/CSS/JS preview tab.
+* **Responsive Mobile Drawer**: Collapsible sidebar on desktop and slide-over mobile navigation drawer with backdrop and close button.
+* **Loading Animation**: Animated pulse indicator shown while an agent is generating a response.
 
 ### 📊 PowerPoint Generation
 * **Presentation Agent**: Creates a six-slide presentation outline with concise talking points, then renders it as a downloadable `.pptx` file.
@@ -82,6 +92,7 @@ MultiAgentX is a secure, distributed multi-agent system built on a microservices
 * **Subscription Plans**: Supports `Free` (100 credits), `Starter` (₹199 / 500 credits), and `Pro` (₹499 / 1000 credits) plans with 30-day validity.
 * **Razorpay Checkout**: Creates Razorpay orders via the Billing microservice, opens the checkout modal on the frontend, verifies HMAC-SHA256 payment signatures on the backend, and updates the user's plan and credits via the Auth Service.
 * **Billing Drawer UI**: Displays the user's current plan, remaining credits progress bar, and upgrade options.
+* **Credit Deduction**: Automatically deducts credits per agent call (`chat: 1`, `search: 5`, `coding/pdf/ppt/vision: 10`) and keeps the active Redis session in sync with MongoDB.
 
 ### 🐳 Containerization
 * **Dockerized Infrastructure**: Includes a Docker Compose manifest to quickly bootstrap a localized Redis instance with port mappings.
@@ -96,6 +107,8 @@ MultiAgentX is a secure, distributed multi-agent system built on a microservices
 * **HTTP Client**: Axios (configured with CORS credentials support)
 * **State Management**: Redux Toolkit (`@reduxjs/toolkit`, `react-redux`)
 * **Payments**: Razorpay Checkout SDK
+* **Code Editor**: Monaco Editor (`@monaco-editor/react`)
+* **Animations**: Motion (`motion/react`)
 * **Authentication**: Firebase Client SDK
 
 ### ⚙️ Backend
@@ -104,6 +117,8 @@ MultiAgentX is a secure, distributed multi-agent system built on a microservices
 * **Gateway Proxy**: Express HTTP Proxy
 * **Payments**: Razorpay Node SDK (`razorpay`)
 * **HTTP Client (inter-service)**: Axios
+* **Vector Store & RAG**: Pinecone (`@pinecone-database/pinecone`, `@langchain/pinecone`), `@langchain/textsplitters`, `pdf-parse`, OpenAI `text-embedding-3-small` (`1024`-dim)
+* **File Uploads**: Multer (`multipart/form-data`, PDFs & images up to 20MB)
 * **Caching Client**: ioredis
 * **Presentation Generation**: PptxGenJS creates PowerPoint files; the AWS SDK uploads them to S3 for signed downloads.
 
@@ -144,7 +159,10 @@ graph TD
     Router -->|Routes to| VisionAgent(Vision Agent)
     Router -->|Routes to| SearchAgent(Search Agent)
     Router -->|Routes to| PDFAgent(PDF Agent)
+    Router -->|Routes to| PDFRagAgent(PDF RAG Agent)
+    Router -->|Routes to| ImageAnalyzer(Image Analyzer)
     Router -->|Routes to| PPTAgent(PPT Agent)
+    PDFRagAgent -->|Embeddings & Search| Pinecone[(Pinecone Vector DB)]
 ```
 
 ### Component Breakdown
@@ -152,7 +170,7 @@ graph TD
 2. **API Gateway (`:8000`)**: The single entrypoint for frontend requests. Resolves CORS permissions, processes incoming cookies, handles custom header injection via `proxyWithHeader`, and handles reverse proxying.
 3. **Auth Service (`:8001`)**: Validates Firebase credentials, persists user profiles inside MongoDB, handles session generation/revocation, and communicates with Redis.
 4. **Chat Service (`:8002`)**: Manages conversations and message histories using Mongoose models, tracking context for the user interactions.
-5. **Agent Service (`:8003`)**: Implements LangChain and LangGraph to route queries to specialized agents (`chat`, `coding`, `vision`, `pdf`, `ppt`, and `search`) based on user intent.
+5. **Agent Service (`:8003`)**: Implements LangChain and LangGraph to route queries to specialized agents (`chat`, `coding`, `vision`, `imageAnalyzer`, `pdf`, `pdfRag`, `ppt`, and `search`) based on user intent and uploaded file type. Uses **Multer** for PDF/image uploads and **Pinecone** for PDF RAG vector storage.
 6. **Billing Service (`:8004`)**: Handles plan definitions, Razorpay order creation, HMAC-SHA256 payment verification, payment records in MongoDB, and plan/credit updates via the Auth Service.
 
 ---
@@ -175,9 +193,10 @@ MultiAgentX
 │   │   └── .env                # Gateway environmental configs
 │   ├── services                # [Services Docs](./backend/services/README.md)
 │   │   ├── agent               # [Agent Service Docs](./backend/services/agent/README.md)
-│   │   │   ├── agents          # Custom LangChain agents (chat, coding, search, vision, pdf, ppt)
-│   │   │   ├── config          # Database connection and LLM configurations
+│   │   │   ├── agents          # Custom LangChain agents (chat, coding, search, vision, imageAnalyzer, pdf, pdfRag, ppt)
+│   │   │   ├── config          # DB, LLM models, embeddings, Pinecone vectorDb, multer, memory, tavily
 │   │   │   ├── graph           # LangGraph workflow, state, and router definitions
+│   │   │   ├── utils           # Helpers (deductCredits, generatePdf, generatePpt, S3 upload/download)
 │   │   │   ├── index.js        # Main microservice port listener
 │   │   │   ├── package.json    # Agent microservice dependency manifest
 │   │   │   └── .env            # Agent Service keys
@@ -418,12 +437,15 @@ AWS_REGION="your-aws-region"
 AWS_ACCESS_KEY_ID="your-aws-access-key-id"
 AWS_SECRET_ACCESS_KEY="your-aws-secret-access-key"
 AWS_BUCKET_NAME="your-s3-bucket-name"
+PINECONE_API_KEY="your-pinecone-api-key"
+PINECONE_INDEX="multiagentx"
 ```
 * `PORT`: Port where the Agent Service listens.
 * `MONGODB_URL`: MongoDB connection endpoint.
-* `OPENAI_API_KEY`: API key for OpenAI LangChain integration.
+* `OPENAI_API_KEY`: API key for OpenAI chat, vision (`gpt-4o-mini`), and embeddings (`text-embedding-3-small`, `1024`-dim).
 * `GOOGLE_API_KEY`: API key for Google GenAI LangChain integration.
-* `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_BUCKET_NAME`: AWS S3 configuration used to store generated PowerPoint files and create signed download links.
+* `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_BUCKET_NAME`: AWS S3 configuration used to store generated PowerPoint, PDF, and image files and create signed download links.
+* `PINECONE_API_KEY` & `PINECONE_INDEX`: Pinecone credentials for the standard dense vector index (`dimension: 1024`, `metric: cosine`) used by the PDF RAG agent.
 
 </details>
 
@@ -474,8 +496,9 @@ All external HTTP traffic queries target the API Gateway (`:8000`).
 | **POST** | `/api/auth/login` | Auth Service | Verifies Google ID Token, logs/registers user, and issues a session cookie. | Yes (Firebase token) |
 | **GET** | `/api/auth/logout` | Auth Service | Clears cookie session headers and removes user state from Redis store. | Yes (Cookie session ID) |
 | **POST** | `/api/auth/update-plan` | Auth Service | Internal endpoint called by the Billing Service to update a user's plan and credits after payment. | Internal |
+| **POST** | `/api/auth/deduct-credits` | Auth Service | Internal endpoint called by agents to deduct credits and sync the active Redis session. | Internal |
 | **GET/POST** | `/api/chat/*` | Chat Service | Specific endpoints: `/create-conversation`, `/get-conversation`, `/update-conversation`, `/save-message`, `/get-message/:id`. Proxied securely. | Yes |
-| **POST** | `/api/agent/chat` | Agent Service | Entrypoint for the LangGraph router and its specialized agents, including downloadable PDF and PowerPoint generation. | Yes |
+| **POST** | `/api/agent/chat` | Agent Service | Accepts JSON or `multipart/form-data` (PDF/image upload). Entrypoint for the LangGraph router and specialized agents (`chat`, `coding`, `vision`, `imageAnalyzer`, `pdf`, `pdfRag`, `ppt`, `search`). | Yes |
 | **POST** | `/api/billing/create-order` | Billing Service | Creates a Razorpay order for the selected plan (`starter` or `pro`) and saves a pending payment record. | Yes |
 | **POST** | `/api/billing/verify-payment` | Billing Service | Verifies Razorpay HMAC-SHA256 signature, marks payment as `paid`, and updates the user's plan & credits. | Yes |
 
