@@ -2,7 +2,7 @@ import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Prese
 import React, { useEffect, useRef, useState } from 'react'
 import sendMessage from '../features/sendMessage'
 import { useDispatch, useSelector } from 'react-redux'
-import { addMessage, setArtifacts, setSelectedMessage } from '../redux/messageSlice'
+import { addMessage, setArtifacts, setIsLoading, setSelectedMessage } from '../redux/messageSlice'
 import { createConverstion } from '../features/createConversation'
 import { addConversations, setConvTitle, setSelectedConversations } from '../redux/conversationSlice'
 import { setUserdata } from '../redux/userSlice'
@@ -35,6 +35,7 @@ function ChatInput() {
     }
   }
   const handleSendMessage = async () => {
+    dispatch(setIsLoading(true))
     let conversation = selectedConversation
 
     if (!conversation) {
@@ -77,6 +78,7 @@ function ChatInput() {
     }
 
     const data = await sendMessage(formData)
+    dispatch(setIsLoading(false))
     if (!data) return
 
     dispatch(setArtifacts(data.artifacts || []))
